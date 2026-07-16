@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Activity 1 — Heartbeat Tracker</title>
+<style>
+  body {
+    font-family: system-ui, Arial, sans-serif;
+    background: #fdf2f4;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 30px 15px;
+    color: #333;
+  }
+  h1 { color: #c2185b; margin-bottom: 4px; }
+  p.sub { margin-top: 0; color: #666; }
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  #resetBtn {
+    padding: 8px 20px;
+    border: 1px solid #c2185b;
+    background: white;
+    color: #c2185b;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+  }
+  #resetBtn:hover { background: #c2185b; color: white; }
+  .speed-wrap { display: flex; align-items: center; gap: 8px; }
+  #stage {
+    position: relative;
+    width: 600px;
+    max-width: 92vw;
+    height: 400px;
+    background: white;
+    border: 2px dashed #f0a6bc;
+    border-radius: 10px;
+    overflow: hidden;
+    cursor: crosshair;
+  }
+  #heart {
+    position: absolute;
+    font-size: 40px;
+    line-height: 1;
+    user-select: none;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+  }
+  #heart.beat {
+    animation: beatPulse 0.4s ease-in-out;
+  }
+  @keyframes beatPulse {
+    0%   { transform: translate(-50%, -50%) scale(1); }
+    30%  { transform: translate(-50%, -50%) scale(1.3); }
+    50%  { transform: translate(-50%, -50%) scale(0.95); }
+    70%  { transform: translate(-50%, -50%) scale(1.15); }
+    100% { transform: translate(-50%, -50%) scale(1); }
+  }
+  .tip { max-width: 600px; font-size: 14px; color: #777; margin-top: 14px; text-align: center; }
+  a.back { margin-top: 20px; color: #c2185b; text-decoration: none; font-weight: bold; }
+</style>
+</head>
+<body>
+
+  <h1>❤️ Heartbeat Tracker</h1>
+  <p class="sub">Click inside the stage to move the heart smoothly to your target point.</p>
+
+  <div class="controls">
+    <button id="resetBtn">Reset Heart</button>
+    <div class="speed-wrap">
+      <label for="speedSlider">Speed: <span id="speedVal">5</span></label>
+      <input type="range" id="speedSlider" min="1" max="20" value="5">
+    </div>
+  </div>
+
+  <div id="stage">
+    <div id="heart">❤️</div>
+  </div>
+
+  <p class="tip">Tip: Higher speed uses larger steps per frame.</p>
+  <a class="back" href="index.html">&larr; Back to Hub</a>
+
+<script>
+  const stage = document.getElementById('stage');
+  const heartEl = document.getElementById('heart');
+  const speedSlider = document.getElementById('speedSlider');
+  const speedVal = document.getElementById('speedVal');
+  const resetBtn = document.getElementById('resetBtn');
+
+  // Default / starting values
+  const DEFAULTS = {
+    x: 300,
+    y: 200,
+    speed: 5
+  };
+
+  // Single source of truth for the heart's state
+  const heartState = {
+    x: DEFAULTS.x,
+    y: DEFAULTS.y,
+    targetX: DEFAULTS.x,
+    targetY: DEFAULTS.y,
+    speed: DEFAULTS.speed,
+    moving: false
+  };
+
+  let rafId = null;
+
+  function clamp(value, min, max) {
+    return Math.min(Math.max(value, min), max);
+  }
+
+  function renderHeart() {
+    heartEl.style.left = heartState.x + 'px';
+    heartEl.style.top = heartState.y + 'px';
+  }
+
+  function playBeat() {
+    // Restart the animation even if it's already mid-run
+    heartEl.classList.remove('beat');
+    void heartEl.offsetWidth; // force reflow so the animation restarts
+    heartEl.classList.add('beat');
+  }
+
+  function getStageBounds() {
+    const rect = stage.getBoundingClientRect();
+    // Keep heart fully within stage, accounting for its own size
+    const half = 20;
+    return {
+      minX: half,
+      maxX: rect.width - half,
+      minY: half,
+      maxY: rect.height - half
+    };
+  }
+
+  stage.addEventListener('click', (e) => {
+    const rect = stage.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const clickY = e.clientY - rect.top;
+
+    const bounds = getStageBounds();
+    heartState.targetX = clamp(clickX, bounds.minX, bounds.maxX);
+    heartState.targetY = clamp(clickY, bounds.minY, bounds.maxY);
+
+    console.log(heartState);
+
+    if (!heartState.moving) {
+      heartState.moving = true;
+      rafId = requestAnimationFrame(animateHeart);
+    }
+  });
+
+  function animateHeart() {
+    const dx = heartState.targetX - heartState.x;
+    const dy = heartState.targetY - heartState.y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+
+    if (dist < heartState.speed) {
+      heartState.x = heartState.targetX;
+      heartState.y = heartState.targetY;
+      heartState.moving = false;
+      renderHeart();
+      playBeat();
+      return;
+    }
+
+    // Move one step closer, scaled by speed, using a fraction of distance
+    // so the heart doesn't overshoot or skip.
+    heartState.x += (dx / dist) * heartState.speed;
+    heartState.y += (dy / dist) * heartState.speed;
+
+    renderHeart();
+    rafId = requestAnimationFrame(animateHeart);
+  }
+
+  speedSlider.addEventListener('input', () => {
+    heartState.speed = Number(speedSlider.value);
+    speedVal.textContent = heartState.speed;
+  });
+
+  resetBtn.addEventListener('click', () => {
+    if (rafId) cancelAnimationFrame(rafId);
+    heartState.x = DEFAULTS.x;
+    heartState.y = DEFAULTS.y;
+    heartState.targetX = DEFAULTS.x;
+    heartState.targetY = DEFAULTS.y;
+    heartState.speed = DEFAULTS.speed;
+    heartState.moving = false;
+
+    speedSlider.value = DEFAULTS.speed;
+    speedVal.textContent = DEFAULTS.speed;
+
+    renderHeart();
+  });
+
+  // Initial paint
+  renderHeart();
+</script>
+</body>
+</html>

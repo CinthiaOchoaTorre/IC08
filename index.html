@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>In-Class Activity 08 — Hub</title>
+<style>
+  body {
+    font-family: system-ui, Arial, sans-serif;
+    background: #f7f7f9;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 30px 15px;
+    color: #333;
+  }
+  h1 { margin-bottom: 4px; }
+  p.sub { margin-top: 0; color: #666; text-align: center; max-width: 600px; }
+  nav {
+    display: flex;
+    gap: 16px;
+    margin: 20px 0 40px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  nav a {
+    padding: 10px 22px;
+    border-radius: 8px;
+    text-decoration: none;
+    font-weight: bold;
+    border: 1px solid #444;
+    color: #444;
+    background: white;
+  }
+  nav a:hover { background: #444; color: white; }
+
+  section {
+    width: 100%;
+    max-width: 700px;
+    background: white;
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 30px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+  }
+  section h2 { margin-top: 0; color: #1a56b0; text-align: center; }
+
+  #turnMessage {
+    font-size: 18px;
+    font-weight: bold;
+    margin: 10px 0;
+    min-height: 24px;
+    color: #1a56b0;
+    text-align: center;
+  }
+  #board {
+    display: grid;
+    grid-template-columns: repeat(3, 100px);
+    grid-template-rows: repeat(3, 100px);
+    gap: 6px;
+    margin: 0 auto 20px;
+    justify-content: center;
+  }
+  .cell {
+    font-size: 42px;
+    font-weight: bold;
+    background: #f2f6fd;
+    border: 2px solid #b9cdf0;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .cell:disabled { cursor: not-allowed; }
+  .cell.x { color: #1a56b0; }
+  .cell.o { color: #c2185b; }
+
+  .center-btn { display: flex; justify-content: center; }
+  #newGameBtn {
+    padding: 10px 26px;
+    border: 1px solid #1a56b0;
+    background: white;
+    color: #1a56b0;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+  }
+  #newGameBtn:hover { background: #1a56b0; color: white; }
+</style>
+</head>
+<body>
+
+  <h1>In-Class Activity 08</h1>
+  <p class="sub">JavaScript Objects &amp; DOM Events — Heartbeat Tracker and Tic-Tac-Toe</p>
+
+  <nav>
+    <a href="heartbeat.html">Activity 1: Heartbeat Tracker</a>
+    <a href="dom-events.html">Activity 2: DOM Events / Tic-Tac-Toe</a>
+  </nav>
+
+  <section>
+    <h2>🎮 Tic-Tac-Toe (embedded)</h2>
+    <div id="turnMessage">Your turn</div>
+
+    <div id="board">
+      <button class="cell" data-index="0"></button>
+      <button class="cell" data-index="1"></button>
+      <button class="cell" data-index="2"></button>
+      <button class="cell" data-index="3"></button>
+      <button class="cell" data-index="4"></button>
+      <button class="cell" data-index="5"></button>
+      <button class="cell" data-index="6"></button>
+      <button class="cell" data-index="7"></button>
+      <button class="cell" data-index="8"></button>
+    </div>
+
+    <div class="center-btn">
+      <button id="newGameBtn">New Game</button>
+    </div>
+  </section>
+
+<script>
+  const cells = Array.from(document.querySelectorAll('.cell'));
+  const turnMessage = document.getElementById('turnMessage');
+  const newGameBtn = document.getElementById('newGameBtn');
+
+  let playerTurn = true; // true = player's (X) turn, false = computer's (O) turn
+  let computerTimeout = null;
+
+  const gameStatus = {
+    CONTINUE: 'CONTINUE',
+    X_WIN: 'X wins! 🎉',
+    O_WIN: 'Computer (O) wins!',
+    DRAW: "It's a draw!"
+  };
+
+  const winPatterns = [
+    [0, 1, 2], [3, 4, 5], [6, 7, 8], // rows
+    [0, 3, 6], [1, 4, 7], [2, 5, 8], // columns
+    [0, 4, 8], [2, 4, 6]             // diagonals
+  ];
+
+  function checkForWinner() {
+    const values = cells.map(c => c.textContent);
+
+    for (const [a, b, c] of winPatterns) {
+      if (values[a] && values[a] === values[b] && values[a] === values[c]) {
+        return values[a] === 'X' ? gameStatus.X_WIN : gameStatus.O_WIN;
+      }
+    }
+
+    if (values.every(v => v !== '')) {
+      return gameStatus.DRAW;
+    }
+
+    return gameStatus.CONTINUE;
+  }
+
+  function boardButtonClicked(e) {
+    const cell = e.target;
+    if (!playerTurn || cell.textContent !== '' || cell.disabled) return;
+
+    cell.textContent = 'X';
+    cell.classList.add('x');
+    cell.disabled = true;
+
+    switchTurn();
+  }
+
+  function switchTurn() {
+    const status = checkForWinner();
+
+    if (status !== gameStatus.CONTINUE) {
+      endGame(status);
+      return;
+    }
+
+    playerTurn = !playerTurn;
+
+    if (playerTurn) {
+      turnMessage.textContent = 'Your turn';
+    } else {
+      turnMessage.textContent = "Computer's turn...";
+      computerTimeout = setTimeout(makeComputerMove, 1000);
+    }
+  }
+
+  function makeComputerMove() {
+    const emptyCells = cells.filter(c => c.textContent === '' && !c.disabled);
+    if (emptyCells.length === 0) return;
+
+    const choice = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+    choice.textContent = 'O';
+    choice.classList.add('o');
+    choice.disabled = true;
+
+    switchTurn();
+  }
+
+  function endGame(status) {
+    turnMessage.textContent = status;
+    cells.forEach(c => c.disabled = true);
+  }
+
+  function newGame() {
+    if (computerTimeout) {
+      clearTimeout(computerTimeout);
+      computerTimeout = null;
+    }
+
+    cells.forEach(c => {
+      c.textContent = '';
+      c.classList.remove('x', 'o');
+      c.disabled = false;
+    });
+
+    playerTurn = true;
+    turnMessage.textContent = 'Your turn';
+  }
+
+  cells.forEach(cell => cell.addEventListener('click', boardButtonClicked));
+  newGameBtn.addEventListener('click', newGame);
+</script>
+</body>
+</html>
